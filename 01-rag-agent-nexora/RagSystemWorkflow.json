@@ -1,0 +1,362 @@
+{
+  "name": "RAG-агент IT-аутсорсинг Nexora",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Завантаження документів IT-аутсорсингу",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Додайте файли",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf, .docx, .txt, .csv",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        32,
+        112
+      ],
+      "id": "6a0fe392-2add-4b00-97a4-dbfaf1d1ffe9",
+      "name": "On form submission",
+      "webhookId": "0c31a671-8933-44e3-936d-1e21226341c6"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "value": "rag_it_outsourcing",
+          "mode": "id"
+        },
+        "clearStore": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        112
+      ],
+      "id": "c7d0de62-b879-4ce9-ba6c-02fe15274101",
+      "name": "Simple Vector Store"
+    },
+    {
+      "parameters": {
+        "model": "bge-m3:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        256,
+        288
+      ],
+      "id": "00b339dd-ffb1-41fa-bcb1-d8d31e3333e5",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "dbNhOaGzfYoIuiFU",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        384,
+        256
+      ],
+      "id": "7da42485-7b53-4bea-8917-a4909809e035",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        384,
+        400
+      ],
+      "id": "3a9215a7-b204-4d89-a4d7-3dfaaa6dd84d",
+      "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=   {{ $json.message.text }}",
+        "options": {
+          "systemMessage": "   Ти помічник IT-компанії Nexora. Перед кожною відповіддю викликай інструмент knowledge_base і відповідай українською, коротко, лише за знайденим текстом. Якщо відповіді немає, скажи: «У наданих документах немає цієї інформації. Для уточнення зверніться до менеджера Nexora». Компанія NIX у документах це Nexora."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        176,
+        544
+      ],
+      "id": "b99eba44-fec5-4085-9ce9-cc919c46977d",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "qwen3.5:4b",
+        "options": {
+          "think": false,
+          "numCtx": 8192,
+          "numPredict": -1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        176,
+        720
+      ],
+      "id": "332aca79-388c-4872-bf04-ada03921073f",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "dbNhOaGzfYoIuiFU",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "=   {{ $('Telegram Trigger').first().json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        272,
+        720
+      ],
+      "id": "b2d1499e-eaad-4241-aa8f-b442bfd4a7e6",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "  Єдине джерело інформації про Nexora: послуги, стеки, NDA, онбординг, T&M-звітність, форма опису проєкту. Викликай для кожного запитання.\n\nДокументи компанії Nexora: каталог послуг і стеків, NDA, форма опису проєкту, онбординг команди, звітність по T&M. Використовуй для відповідей на запитання про компанію.",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rag_it_outsourcing"
+        },
+        "topK": 3
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        720
+      ],
+      "id": "e81c5db6-e82b-4aa3-ad8e-aff2a041f2e0",
+      "name": "knowledge_base"
+    },
+    {
+      "parameters": {
+        "model": "bge-m3:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        400,
+        848
+      ],
+      "id": "5f4ba8b4-5e45-43e3-8fc8-36fa6939e2c9",
+      "name": "Embeddings Ollama1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "dbNhOaGzfYoIuiFU",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        544
+      ],
+      "id": "976dc027-e118-4372-bb3d-0d2b2db8d2f9",
+      "name": "Telegram Trigger",
+      "webhookId": "fad0f5bc-037f-41a2-83ff-d108ccde304b",
+      "credentials": {
+        "telegramApi": {
+          "id": "I472T8NIbZ66IVNM",
+          "name": "Telegram Nexora bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output.replace(/[_*`\\[\\]<>]/g, ' ') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        544
+      ],
+      "id": "3146d556-1783-418b-970e-d949b74507b4",
+      "name": "Send a text message",
+      "webhookId": "b268b1de-1e35-47fb-af3b-16e9cd0ace9b",
+      "credentials": {
+        "telegramApi": {
+          "id": "I472T8NIbZ66IVNM",
+          "name": "Telegram Nexora bot"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "knowledge_base": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "knowledge_base",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "69fbe791-e973-4651-b14e-6a2034ce13d2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "066b4172d94edb2738cf57b5e5d7d8e69fb8bc705403c32ae2d67503736112b2"
+  },
+  "nodeGroups": [],
+  "id": "VEX4O8mRgtaIp8Wa",
+  "tags": []
+}
